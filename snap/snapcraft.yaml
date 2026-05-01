@@ -11,10 +11,10 @@ description: |
 grade: stable
 confinement: strict
 license: GPL-3.0
-source-code: https://github.com/minnielove2026/zx-pokemaster
-issues: https://github.com/minnielove2026/zx-pokemaster/issues
+source-code: https://github.com/popey/zx-pokemaster-snap
+issues: https://github.com/popey/zx-pokemaster-snap/issues
 website: https://github.com/ladyeklipse/ZX-Pokemaster
-contact: https://github.com/minnielove2026/zx-pokemaster
+contact: https://github.com/popey/zx-pokemaster-snap
 
 apps:
   zx-pokemaster:
@@ -50,7 +50,7 @@ parts:
     source-depth: 1
     override-pull: |
       craftctl default
-      python3 -c 'from pathlib import Path; path = Path("functions/paths.py"); text = path.read_text(encoding="utf-8"); old = """def getAppDataFolder():\n    if sys.platform == '\''win32'\'':\n            app_data_folder = winreg.ExpandEnvironmentStrings(\"%appdata%\")\n    else:  # mac\n        app_data_folder = os.path.join(os.path.expanduser(\"~\"),\n                                           \"Library\", \"Application Support\")\n    return app_data_folder\n"""; new = """def getAppDataFolder():\n    if sys.platform == '\''win32'\'':\n            app_data_folder = winreg.ExpandEnvironmentStrings(\"%appdata%\")\n    elif sys.platform == '\''darwin'\'':\n        app_data_folder = os.path.join(os.path.expanduser(\"~\"),\n                                           \"Library\", \"Application Support\")\n    else:\n        app_data_folder = os.environ.get(\n            \"XDG_CONFIG_HOME\",\n            os.path.join(os.path.expanduser(\"~\"), \".config\"),\n        )\n    return app_data_folder\n"""; assert old in text, "Could not find getAppDataFolder() block to patch"; path.write_text(text.replace(old, new), encoding="utf-8")'
+      python3 "$CRAFT_PROJECT_DIR/snap/local/patch_linux_paths.py"
     override-build: |
       craftctl default
       chmod +x "$CRAFT_PART_INSTALL/pokemaster.py"
