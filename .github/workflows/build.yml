@@ -79,13 +79,17 @@ jobs:
         run: |
           set -eux
           SNAP_FILE=$(find . -maxdepth 1 -name '*.snap' | head -n 1)
+          if [ -z "$SNAP_FILE" ]; then
+            echo 'No snap artifact found after download.' >&2
+            exit 1
+          fi
           VM_NAME=$(ghvmctl exec -- hostname | tr -d '[:space:]')
           lxc file push "$SNAP_FILE" "local:${VM_NAME}/home/ubuntu/$(basename "$SNAP_FILE")"
           ghvmctl exec -- sudo snap install --dangerous "/home/ubuntu/$(basename "$SNAP_FILE")"
 
       - name: Launch ZX Pokemaster
         run: |
-          ghvmctl snap-run zx-pokemaster.zx-pokemaster
+          timeout 45s ghvmctl snap-run zx-pokemaster.zx-pokemaster || true
           sleep 30
 
       - name: Capture screenshots
