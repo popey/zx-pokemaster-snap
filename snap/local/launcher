@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+
+cd "$SNAP"
+exec python3 "$SNAP/pokemaster.py" "$@"

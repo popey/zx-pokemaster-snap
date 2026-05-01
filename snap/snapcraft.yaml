@@ -1,0 +1,81 @@
+name: zx-pokemaster
+base: core24
+title: ZX Pokemaster
+version: "1.6"
+summary: ZX Spectrum collection sorting and POKE companion tool
+description: |
+  ZX Pokemaster helps organize and rename ZX Spectrum software collections,
+  deduplicate releases and formats, and generate matching .POK cheat files for
+  supported games.
+
+grade: stable
+confinement: strict
+license: GPL-3.0
+source-code: https://github.com/minnielove2026/zx-pokemaster
+issues: https://github.com/minnielove2026/zx-pokemaster/issues
+website: https://github.com/ladyeklipse/ZX-Pokemaster
+contact: https://github.com/minnielove2026/zx-pokemaster
+
+apps:
+  zx-pokemaster:
+    command: bin/launcher
+    extensions: [gnome]
+    plugs:
+      - home
+      - removable-media
+      - network
+    environment:
+      DISABLE_WAYLAND: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: "$SNAP:$SNAP/usr/lib/python3/dist-packages"
+      PX_MODULE_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libproxy"
+      QT_PLUGIN_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins"
+      QT_QPA_PLATFORM_PLUGIN_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins/platforms:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins/platforms"
+
+parts:
+  launcher:
+    plugin: dump
+    source: snap/local
+    organize:
+      launcher: bin/launcher
+      zx-pokemaster.desktop: meta/gui/zx-pokemaster.desktop
+      zx-pokemaster.png: meta/gui/zx-pokemaster.png
+
+  zx-pokemaster:
+    after: [launcher]
+    plugin: dump
+    source: https://github.com/ladyeklipse/ZX-Pokemaster.git
+    source-type: git
+    source-commit: ba2b180b3fe88ad6ae2aa1f7f2842ce8d1b3376d
+    source-depth: 1
+    override-pull: |
+      craftctl default
+      python3 -c 'from pathlib import Path; path = Path("functions/paths.py"); text = path.read_text(encoding="utf-8"); old = """def getAppDataFolder():\n    if sys.platform == '\''win32'\'':\n            app_data_folder = winreg.ExpandEnvironmentStrings(\"%appdata%\")\n    else:  # mac\n        app_data_folder = os.path.join(os.path.expanduser(\"~\"),\n                                           \"Library\", \"Application Support\")\n    return app_data_folder\n"""; new = """def getAppDataFolder():\n    if sys.platform == '\''win32'\'':\n            app_data_folder = winreg.ExpandEnvironmentStrings(\"%appdata%\")\n    elif sys.platform == '\''darwin'\'':\n        app_data_folder = os.path.join(os.path.expanduser(\"~\"),\n                                           \"Library\", \"Application Support\")\n    else:\n        app_data_folder = os.environ.get(\n            \"XDG_CONFIG_HOME\",\n            os.path.join(os.path.expanduser(\"~\"), \".config\"),\n        )\n    return app_data_folder\n"""; assert old in text, "Could not find getAppDataFolder() block to patch"; path.write_text(text.replace(old, new), encoding="utf-8")'
+    override-build: |
+      craftctl default
+      chmod +x "$CRAFT_PART_INSTALL/pokemaster.py"
+    stage-packages:
+      - 7zip
+      - libproxy1v5
+      - python3
+      - python3-bs4
+      - python3-lxml
+      - python3-pyqt5
+      - python3-rarfile
+      - python3-requests
+      - python3-transliterate
+      - python3-unidecode
+      - xdg-utils
+    prime:
+      - -".git"
+      - -".gitignore"
+      - -".idea"
+      - -"sandbox"
+      - -"scripts"
+      - -"tests"
+      - -"*.iss"
+      - -"*.json"
+      - -"*.spec"
+      - -"*.sql"
+      - -"*.torrent"
+      - -"todo.txt"
