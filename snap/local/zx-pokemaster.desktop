@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=ZX Pokemaster
+Comment=ZX Spectrum collection sorting and POKE companion tool
+Exec=zx-pokemaster
+Icon=${SNAP}/meta/gui/zx-pokemaster.png
+Terminal=false
+Type=Application
+Categories=Utility;FileTools;

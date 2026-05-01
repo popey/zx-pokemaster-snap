@@ -1,0 +1,82 @@
+name: zx-pokemaster
+base: core24
+title: ZX Pokemaster
+version: "1.6"
+summary: ZX Spectrum collection sorting and POKE companion tool
+description: |
+  ZX Pokemaster helps organize and rename ZX Spectrum software collections,
+  deduplicate releases and formats, and generate matching .POK cheat files for
+  supported games.
+
+grade: stable
+confinement: strict
+# This is the upstream application license, not the license of this packaging repo.
+license: GPL-3.0
+source-code: https://github.com/popey/zx-pokemaster-snap
+issues: https://github.com/popey/zx-pokemaster-snap/issues
+website: https://github.com/ladyeklipse/ZX-Pokemaster
+contact: https://github.com/popey/zx-pokemaster-snap
+
+apps:
+  zx-pokemaster:
+    command: bin/launcher
+    extensions: [gnome]
+    plugs:
+      - home
+      - removable-media
+      - network
+    environment:
+      DISABLE_WAYLAND: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: "$SNAP:$SNAP/usr/lib/python3/dist-packages"
+      PX_MODULE_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/libproxy"
+      QT_PLUGIN_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins"
+      QT_QPA_PLATFORM_PLUGIN_PATH: "$SNAP/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins/platforms:$SNAP/gnome-platform/usr/lib/$CRAFT_ARCH_TRIPLET_BUILD_FOR/qt5/plugins/platforms"
+
+parts:
+  launcher:
+    plugin: dump
+    source: snap/local
+    organize:
+      launcher: bin/launcher
+      zx-pokemaster.desktop: meta/gui/zx-pokemaster.desktop
+      zx-pokemaster.png: meta/gui/zx-pokemaster.png
+
+  zx-pokemaster:
+    after: [launcher]
+    plugin: dump
+    source: https://github.com/ladyeklipse/ZX-Pokemaster.git
+    source-type: git
+    source-commit: ba2b180b3fe88ad6ae2aa1f7f2842ce8d1b3376d
+    source-depth: 1
+    override-pull: |
+      craftctl default
+      python3 "$CRAFT_PROJECT_DIR/snap/local/patch_linux_paths.py"
+    override-build: |
+      craftctl default
+      chmod +x "$CRAFT_PART_INSTALL/pokemaster.py"
+    stage-packages:
+      - 7zip
+      - libproxy1v5
+      - python3
+      - python3-bs4
+      - python3-lxml
+      - python3-pyqt5
+      - python3-rarfile
+      - python3-requests
+      - python3-transliterate
+      - python3-unidecode
+      - xdg-utils
+    prime:
+      - -".git"
+      - -".gitignore"
+      - -".idea"
+      - -"sandbox"
+      - -"scripts"
+      - -"tests"
+      - -"*.iss"
+      - -"*.json"
+      - -"*.spec"
+      - -"*.sql"
+      - -"*.torrent"
+      - -"todo.txt"

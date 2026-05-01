@@ -1,0 +1,9 @@
+*.snap
+*.manifest
+*.debug
+*.log
+parts/
+prime/
+stage/
+build/
+.snapcraft/
