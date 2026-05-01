@@ -16,7 +16,7 @@ pattern = re.compile(
 )
 replacement = """def getAppDataFolder():
     if sys.platform == 'win32':
-            app_data_folder = winreg.ExpandEnvironmentStrings("%appdata%")
+        app_data_folder = winreg.ExpandEnvironmentStrings("%appdata%")
     elif sys.platform == 'darwin':
         app_data_folder = os.path.join(os.path.expanduser("~"),
                                            "Library", "Application Support")

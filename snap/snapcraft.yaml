@@ -10,6 +10,7 @@ description: |
 
 grade: stable
 confinement: strict
+# This is the upstream application license, not the license of this packaging repo.
 license: GPL-3.0
 source-code: https://github.com/popey/zx-pokemaster-snap
 issues: https://github.com/popey/zx-pokemaster-snap/issues
