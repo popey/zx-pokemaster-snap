@@ -49,9 +49,12 @@ parts:
     source-type: git
     source-commit: ba2b180b3fe88ad6ae2aa1f7f2842ce8d1b3376d
     source-depth: 1
+    build-packages:
+      - patch
     override-pull: |
       craftctl default
       python3 "$CRAFT_PROJECT_DIR/snap/local/patch_linux_paths.py"
+      patch -p1 < "$CRAFT_PROJECT_DIR/snap/local/fix-collection-errors.patch"
     override-build: |
       craftctl default
       chmod +x "$CRAFT_PART_INSTALL/pokemaster.py"

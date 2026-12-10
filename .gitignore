@@ -7,3 +7,5 @@ prime/
 stage/
 build/
 .snapcraft/
+test-results/
+__pycache__/
