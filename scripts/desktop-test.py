@@ -47,9 +47,10 @@ try:
                     assert process.poll() is None, 'Application died after launch'
                     geometry = dict(re.findall(r'(X|Y|WIDTH|HEIGHT)=(-?\d+)', xdo('getwindowgeometry', '--shell', window)))
                     x, y, w, h = (int(geometry[k]) for k in ('X', 'Y', 'WIDTH', 'HEIGHT'))
-                    assert w >= 600 and h >= 400, geometry
                     shot = ImageGrab.grab(bbox=(x, y, x+w, y+h), xdisplay=os.environ['DISPLAY'])
                     shot.save(results / f'window-{attempt}.png')
+                    # Pinned ui/SorterLauncher.py defines a 500x550 minimum.
+                    assert w >= 500 and h >= 550, geometry
                     assert max(ImageStat.Stat(shot.crop((30, 50, w-30, h-30)).convert('RGB')).stddev) > 5
                     result['checks'].append(f'launch {attempt}: correct title, render and survive')
                     xdo('key', '--clearmodifiers', 'alt+F4')
