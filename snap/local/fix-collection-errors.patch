@@ -1,0 +1,35 @@
+diff --git a/classes/sorter.py b/classes/sorter.py
+index 760e770..f3e712b 100644
+--- a/classes/sorter.py
++++ b/classes/sorter.py
+@@ -404,15 +404,16 @@ class Sorter():
+         except PermissionError:
+             os.chmod(game_file.dest, stat.S_IWUSR | stat.S_IWOTH | stat.S_IWGRP)
+             shutil.copyfile(game_file.src, dest)
+-        finally:
+-            if self.delete_source_files:
+-                self.removeAllSourceFiles(game_file)
+-            self.files_sorted += 1
++        # Only remove original inputs after the copy (including a permission
++        # retry) has succeeded. A finally block deletes them on copy failure.
++        if self.delete_source_files:
++            self.removeAllSourceFiles(game_file)
++        self.files_sorted += 1
+ 
+     def removeAllSourceFiles(self, game_file):
+         for src in [game_file.src] + game_file.alt_src:
+             self.removeFile(src)
+-            pok_path = os.path.splitext(game_file.src)[0] + '.pok'
++            pok_path = os.path.splitext(src)[0] + '.pok'
+             if os.path.exists(pok_path):
+                 self.removeFile(pok_path)
+             alt_pok_path = os.path.join(os.path.dirname(pok_path), 'POKES', os.path.basename(pok_path))
+@@ -492,7 +493,7 @@ class Sorter():
+                     return
+             pok_file_path = os.path.join(pok_dir_path, pok_file_name)
+             file.game.exportPokFile(pok_file_path)
+-            self.directories_pokes_games_dict[pok_dir_path].append(file.game.zxdb_id)
++            self.directories_pokes_games_dict.setdefault(pok_dir_path, []).append(file.game.zxdb_id)
+ 
+     def getFilesArray(self):
+         files_array = []

@@ -1,0 +1,10 @@
+{
+  "upstream_commit": "ba2b180b3fe88ad6ae2aa1f7f2842ce8d1b3376d",
+  "sha256": {
+    "classes/sorter.py": "7887249e445b42e4e52fab1bcb47393c53a14ebc8cb5985318d0ae457102b502",
+    "classes/game.py": "493e6e6a5bb42496737d07173f51a7f15e3cc9886b449482220e719b59660a4e",
+    "classes/game_file.py": "26aa161b30e6fe7e6f1305089c1bf4500f3f645aa68e2383cef2d7a05035038c",
+    "classes/database.py": "904386f6ce683f398231537443bd3270cdfb06234aef6bd34f09065d57046000",
+    "classes/cheat.py": "cb767aa44ccced696fbdac06a79e0d6535c98b4122262579c175c6570b14bfb5"
+  }
+}

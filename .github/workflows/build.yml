@@ -1,147 +1,84 @@
-name: Build and smoke test snap
-
+name: Build and test installed snap
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '23 */3 * * *'
-
+permissions:
+  contents: read
 jobs:
   build:
-    name: Build snap
+    name: Build and validate snap
     runs-on: ubuntu-24.04
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Build snap
         uses: canonical/action-build@v1.3.0
         id: build
-
-      - name: Show log on build failure
-        if: failure()
-        run: cat /home/runner/.local/state/snapcraft/log/snapcraft*.log
-
       - name: Review snap
         uses: diddlesnaps/snapcraft-review-action@v1.3.1
         with:
           snap: ${{ steps.build.outputs.snap }}
           isClassic: 'false'
-
-      - name: Upload snap artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: snap
-          path: ${{ steps.build.outputs.snap }}
-          retention-days: 7
-
-  smoke-test:
-    name: Smoke test (launch + screenshot)
-    runs-on: ubuntu-24.04
-    needs: build
-    permissions:
-      contents: read
-      pull-requests: write
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Download snap artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: snap
-          path: .
-
-      - name: Enable KVM
+      - name: Install strict snap and desktop test dependencies
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0660", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo setfacl -m u:${USER}:rw /dev/kvm
-
-      - name: Set up LXD
-        uses: canonical/setup-lxd@v0.1.1
-
-      - name: Install ghvmctl
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox xdotool x11-utils python3-pil dbus-user-session
+          sudo snap install --dangerous "$SNAP_FILE"
+          snap connections zx-pokemaster
+      - name: Test installed sorting, deduplication, POK files and deletion safety
         run: |
-          sudo snap install ghvmctl --channel=stable
-          sudo snap connect ghvmctl:lxd lxd:lxd
-
-      - name: Prepare VM
-        run: ghvmctl prepare
-
-      - name: Install local snap in VM
-        run: |
-          set -eux
-          SNAP_FILE=$(find . -maxdepth 1 -name '*.snap' | head -n 1)
-          if [ -z "$SNAP_FILE" ]; then
-            echo 'No snap artifact found after download.' >&2
-            exit 1
+          mkdir -p test-results
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          test -S "$XDG_RUNTIME_DIR/bus"
+          systemctl --user start dbus.service
+          # Use a non-hidden home directory accessible through strict confinement.
+          fixture_dir=$(mktemp -d "$HOME/zx-installed-check-XXXXXX")
+          trap 'rm -rf "$fixture_dir"' EXIT
+          cp scripts/collection-test.py "$fixture_dir/"
+          cp tests/collection-source.json "$fixture_dir/"
+          status=0
+          snap run --shell zx-pokemaster -c 'exec python3 "$@"' collection-test \
+            "$fixture_dir/collection-test.py" --results "$fixture_dir/results" \
+            --expected-hashes "$fixture_dir/collection-source.json" || status=$?
+          if test -d "$fixture_dir/results"; then
+            cp -a "$fixture_dir/results" test-results/collection
           fi
-          VM_NAME=$(ghvmctl exec -- hostname | tr -d '[:space:]')
-          lxc file push "$SNAP_FILE" "local:${VM_NAME}/home/ubuntu/$(basename "$SNAP_FILE")"
-          ghvmctl exec -- sudo snap install --dangerous "/home/ubuntu/$(basename "$SNAP_FILE")"
-
-      - name: Launch ZX Pokemaster
+          test "$status" -eq 0 || exit "$status"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          result = json.loads(Path('test-results/collection/result.json').read_text())
+          expected = json.loads(Path('tests/collection-source.json').read_text())
+          assert result['passed'] and result['installed_snap']
+          assert result['engine_sha256'] == expected['sha256']['classes/sorter.py']
+          PY
+      - name: Verify rendered launch, clean quit and reopening
         run: |
-          timeout 45s ghvmctl snap-run zx-pokemaster.zx-pokemaster || true
-          sleep 30
-
-      - name: Capture screenshots
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+          test -S "$XDG_RUNTIME_DIR/bus"
+          systemctl --user start dbus.service
+          xvfb-run -a -s '-screen 0 1280x1000x24 -ac' sh -eu -c '
+            openbox > test-results/window-manager.log 2>&1 &
+            wm=$!
+            trap "kill $wm || true" EXIT
+            python3 scripts/desktop-test.py
+          '
+      - name: Retain snap and test evidence
         if: always()
-        run: |
-          ghvmctl screenshot-full
-          ghvmctl screenshot-window
-          ls -lh "$HOME/ghvmctl-screenshots/" || true
-
-      - name: Show app logs
-        if: always()
-        run: ghvmctl exec -- cat /home/ubuntu/zx-pokemaster.zx-pokemaster.log 2>/dev/null || true
-
-      - name: Upload screenshots
         uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: smoke-test-screenshots
-          path: ~/ghvmctl-screenshots/
-          if-no-files-found: warn
+          name: snap-amd64
+          path: |
+            ${{ steps.build.outputs.snap }}
+            test-results/
+            /home/runner/.local/state/snapcraft/log/
           retention-days: 14
-
-      - name: Create or update PR comment with screenshot link
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            const marker = '<!-- zx-pokemaster-smoke-test -->';
-            const body = `${marker}\n### Smoke test\n\nSnap launched in a VM. Screenshots are available as the \`smoke-test-screenshots\` artifact on the [run](${runUrl}).`;
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-            });
-            const existing = comments.find((comment) =>
-              comment.user?.type === 'Bot' && comment.body?.includes(marker)
-            );
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                issue_number: context.issue.number,
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                body,
-              });
-            }
